@@ -238,6 +238,9 @@ private fun desktopMain(
                 val current = if (device.fullScreenWindow === composeWindow)
                     androidx.compose.ui.window.WindowPlacement.Fullscreen
                 else composeWindow.placement
+                if (current == destination && state.placement == destination) {
+                    return@LaunchedEffect
+                }
                 val transitions = linuxFullscreenRestorationPath(
                     current = current, requested = destination,
                 )
@@ -252,9 +255,17 @@ private fun desktopMain(
                                 device.fullScreenWindow = null
                             }
                         }
-                        composeWindow.placement = step
                     }
-                    state.placement = step
+                    // Update WindowState only so SwingWindow dispatches setPlacement once;
+                    // setting composeWindow.placement AND state.placement sends two
+                    // _NET_WM_STATE_TOGGLE messages before the WM updates _NET_WM_STATE.
+                    if (state.placement != step) {
+                        state.placement = step
+                    } else if (composeWindow.placement != step) {
+                        withContext(Dispatchers.Swing) {
+                            composeWindow.placement = step
+                        }
+                    }
                     // Ensure the floating step has been dispatched to the compositor
                     // before attempting to maximize the restored window.
                     if (step == androidx.compose.ui.window.WindowPlacement.Floating &&
@@ -291,9 +302,10 @@ private fun desktopMain(
                         device.fullScreenWindow = null
                     }
                     val restore = DesktopWindowMode.placement.value
-                    composeWindow.placement = androidx.compose.ui.window.WindowPlacement.Floating
-                    if (restore != androidx.compose.ui.window.WindowPlacement.Floating) {
-                        composeWindow.placement = restore
+                    if (state.placement == androidx.compose.ui.window.WindowPlacement.Floating &&
+                        composeWindow.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen
+                    ) {
+                        composeWindow.placement = androidx.compose.ui.window.WindowPlacement.Floating
                     }
                     state.placement = restore
                     true
