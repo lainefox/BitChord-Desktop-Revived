@@ -56,8 +56,11 @@ internal object DesktopWindowsCaptionMetrics {
     val INTEGRATED_TITLE_BAR_HEIGHT: Dp = 32.dp
     val TOP_PLAYER_HEIGHT: Dp = 64.dp
 
-    fun isIntegratedTitleBarActive(isWindows: Boolean, isFullscreen: Boolean): Boolean =
-        isWindows && !isFullscreen
+    fun isIntegratedTitleBarActive(
+        isWindows: Boolean,
+        isFullscreen: Boolean,
+        useSystemTitleBar: Boolean = false,
+    ): Boolean = isWindows && !isFullscreen && !useSystemTitleBar
 
     fun integratedTitleBarHeight(uiScalePercent: Int = 100): Dp =
         INTEGRATED_TITLE_BAR_HEIGHT * (100f / uiScalePercent.coerceAtLeast(1))
@@ -66,8 +69,9 @@ internal object DesktopWindowsCaptionMetrics {
         isWindows: Boolean,
         isFullscreen: Boolean,
         uiScalePercent: Int = 100,
+        useSystemTitleBar: Boolean = false,
     ): Dp =
-        if (isIntegratedTitleBarActive(isWindows, isFullscreen)) {
+        if (isIntegratedTitleBarActive(isWindows, isFullscreen, useSystemTitleBar)) {
             TOTAL_WIDTH * (100f / uiScalePercent.coerceAtLeast(1))
         } else {
             0.dp

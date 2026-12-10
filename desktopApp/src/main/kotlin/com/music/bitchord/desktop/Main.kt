@@ -12,6 +12,7 @@ import com.music.bitchord.data.spotify.SpotifyLibrary
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -161,14 +162,23 @@ private fun desktopMain(
     // Keep the main Window IN composition when hidden to tray or PiP, just like 1.9.3.
     // Its Compose page state, Home scroll and native peer survive show/hide cycles.
     // The playback engine stays process-owned; no stream or UI reconstruction on restore.
+    val useSystemTitleBar by DesktopAppearanceSettings.useSystemTitleBar.collectAsState()
+    val linuxImmersiveEnabled = DesktopPlatform.isLinux && !useSystemTitleBar
+    var initialSettingsPage by remember { mutableStateOf<DesktopSettingsPage?>(null) }
+    var appliedLinuxImmersive by remember { mutableStateOf(linuxImmersiveEnabled) }
+    if (appliedLinuxImmersive != linuxImmersiveEnabled) {
+        appliedLinuxImmersive = linuxImmersiveEnabled
+        initialSettingsPage = DesktopSettingsPage.WINDOW_SYSTEM
+    }
+    key(linuxImmersiveEnabled) {
     Window(
         onCloseRequest = { if (DesktopWindowVisibility.onCloseRequest()) exitApplication() },
         visible = visible,
         title = "BitChord",
         icon = painterResource(appIcon.resource),
         state = state,
-        // Linux uses client-side immersive decorations; Windows owns its non-client frame via DWM.
-        undecorated = DesktopPlatform.isLinux,
+        // Linux uses client-side immersive decorations when enabled; otherwise the OS draws its frame.
+        undecorated = linuxImmersiveEnabled,
         transparent = false,
         resizable = true,
     ) {
@@ -390,6 +400,7 @@ private fun desktopMain(
             }
         }
         val openingSize = remember { state.size }
+        var windowsCaptionReady by remember(composeWindow) { mutableStateOf(false) }
         LaunchedEffect(composeWindow) {
             // The client stays opaque even when DWM accepts a caption material.
             val initialBackground = if (!isDarkTheme) {
@@ -408,9 +419,7 @@ private fun desktopMain(
                 repeat(10) {
                     if (DesktopWindowsCaptionAppearance.attach(composeWindow)) {
                         DesktopWindowBackdrop.apply()
-                        val initialTitleBarPx = (DesktopWindowsCaptionMetrics.INTEGRATED_TITLE_BAR_HEIGHT.value *
-                            composeWindow.graphicsConfiguration.defaultTransform.scaleY).roundToInt()
-                        DesktopWindowsNativeCaption.attach(composeWindow, initialTitleBarPx)
+                        windowsCaptionReady = true
                         return@LaunchedEffect
                     }
                     delay(50)
@@ -431,6 +440,16 @@ private fun desktopMain(
                     (openingSize.width.value * scaleX).roundToInt(),
                     (openingSize.height.value * scaleY).roundToInt(),
                 )
+            }
+        }
+        LaunchedEffect(composeWindow, windowsCaptionReady, useSystemTitleBar) {
+            if (!DesktopPlatform.isWindows || !windowsCaptionReady) return@LaunchedEffect
+            if (useSystemTitleBar) {
+                DesktopWindowsNativeCaption.detach(composeWindow)
+            } else {
+                val initialTitleBarPx = (DesktopWindowsCaptionMetrics.INTEGRATED_TITLE_BAR_HEIGHT.value *
+                    composeWindow.graphicsConfiguration.defaultTransform.scaleY).roundToInt()
+                DesktopWindowsNativeCaption.attach(composeWindow, initialTitleBarPx)
             }
         }
         val uiScalePercent by DesktopUiScaleSettings.percent.collectAsState()
@@ -468,9 +487,10 @@ private fun desktopMain(
         ) {
             ProvideDesktopPresentationLifecycle(visible && !state.isMinimized) {
                 DesktopFlyoutHost {
-                    BitChordDesktopApp(welcomeLaunch, pipHost, playbackService, startup)
+                    BitChordDesktopApp(welcomeLaunch, pipHost, playbackService, startup, initialSettingsPage)
                 }
             }
         }
+    }
     }
 }

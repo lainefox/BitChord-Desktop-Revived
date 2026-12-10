@@ -502,6 +502,7 @@ internal fun BitChordDesktopApp(
     pipHost: DesktopPipHost,
     playbackService: DesktopPlaybackService,
     startup: DesktopStartup,
+    initialSettingsPage: DesktopSettingsPage? = null,
 ) {
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
@@ -640,7 +641,7 @@ internal fun BitChordDesktopApp(
     // In-flight tail of the Liked Music chain; replaced whenever the library is fetched again.
     var likedSyncJob by remember { mutableStateOf<Job?>(null) }
     var dislikedIds by remember { mutableStateOf(emptySet<String>()) }
-    val overlays = remember { DesktopOverlays() }
+    val overlays = remember { DesktopOverlays().apply { settingsPage = initialSettingsPage } }
     var downloads by remember { mutableStateOf(emptyList<Song>()) }
     var playlistDownloadRecords by remember { mutableStateOf(emptyList<DesktopPlaylistDownload>()) }
     var stalePlaylistDownloads by remember { mutableStateOf(setOf<String>()) }
@@ -5836,12 +5837,14 @@ internal fun DesktopTopBar(
 
     val fullScreen by DesktopWindowMode.fullScreen.collectAsState()
     val uiScalePercent by DesktopUiScaleSettings.percent.collectAsState()
+    val useSystemTitleBar by DesktopAppearanceSettings.useSystemTitleBar.collectAsState()
     val linuxImmersive = LocalDesktopLinuxImmersive.current
     val captionInsetStart = linuxImmersive.contentLeadingInset
     val captionInsetEnd = DesktopWindowsCaptionMetrics.captionInsetEnd(
         isWindows = DesktopPlatform.isWindows,
         isFullscreen = fullScreen,
         uiScalePercent = uiScalePercent,
+        useSystemTitleBar = useSystemTitleBar,
     ) + linuxImmersive.trailingInset
 
     // Render the whole bar as a flat, opaque theme surface even if dynamic blur is enabled.
@@ -6849,20 +6852,22 @@ internal fun DesktopFrame(
     val menuHaze = remember { HazeState() }
     menuPortal.onClosed = onMenuClosed
     val oldTopPlayerEnabled by DesktopAppearanceSettings.enableOldTopMusicPlayerStyle.collectAsState()
+    val useSystemTitleBar by DesktopAppearanceSettings.useSystemTitleBar.collectAsState()
     val fullScreen by DesktopWindowMode.fullScreen.collectAsState()
     val placement by DesktopWindowMode.placement.collectAsState()
     val uiScalePercent by DesktopUiScaleSettings.percent.collectAsState()
     val integratedCaptionActive = DesktopWindowsCaptionMetrics.isIntegratedTitleBarActive(
         isWindows = DesktopPlatform.isWindows,
         isFullscreen = fullScreen,
+        useSystemTitleBar = useSystemTitleBar,
     )
     val windowFocused = LocalWindowInfo.current.isWindowFocused
     val nativeWindow = LocalDesktopNativeWindow.current
     val linuxTheme = rememberLinuxWindowControlTheme(
-        visible = DesktopPlatform.isLinux,
+        visible = DesktopPlatform.isLinux && !useSystemTitleBar,
         windowFocused = windowFocused,
     )
-    val linuxImmersiveActive = DesktopPlatform.isLinux && !fullScreen
+    val linuxImmersiveActive = DesktopPlatform.isLinux && !useSystemTitleBar && !fullScreen
     val linuxTitleBarHeight = DesktopLinuxCaptionMetrics.titleBarHeight(uiScalePercent)
     val linuxLeadingInset = if (linuxImmersiveActive) {
         DesktopLinuxCaptionMetrics.sideInset(linuxTheme.layout.leading.size, linuxTheme.style, uiScalePercent)

@@ -104,11 +104,13 @@ internal fun DesktopPlayerSheet(
             ) { content(windowWidth, windowHeight) }
             val fullscreen by DesktopWindowMode.fullScreen.collectAsState()
             val uiScalePercent by DesktopUiScaleSettings.percent.collectAsState()
+            val useSystemTitleBar by DesktopAppearanceSettings.useSystemTitleBar.collectAsState()
             val linuxImmersive = LocalDesktopLinuxImmersive.current
             val captionInsetEnd = DesktopWindowsCaptionMetrics.captionInsetEnd(
                 isWindows = DesktopPlatform.isWindows,
                 isFullscreen = fullscreen,
                 uiScalePercent = uiScalePercent,
+                useSystemTitleBar = useSystemTitleBar,
             ) + linuxImmersive.trailingInset
             val captionInsetStart = linuxImmersive.leadingInset
             val topBarHeight = if (linuxImmersive.active) linuxImmersive.titleBarHeight else 48.dp
