@@ -633,6 +633,7 @@ internal fun DesktopSettingsScreen(
 
     sections.section(PERFORMANCE) {
         val reduceBlur by DesktopAppearanceSettings.reduceDynamicBlur.collectAsState()
+        val liquidGlass by DesktopAppearanceSettings.liquidGlass.collectAsState()
         val reduceAnimation by DesktopAppearanceSettings.reduceAnimation.collectAsState()
         toggle(
             DesktopStrings["reduce_animation", "Reduce animation"],
@@ -648,6 +649,15 @@ internal fun DesktopSettingsScreen(
             DesktopAppearanceSettings::setReduceDynamicBlur,
             icon = DesktopIcons.Settings.BlurOn,
         )
+        if (!reduceBlur || searching) {
+            toggle(
+                "Liquid Glass",
+                "Refractive glass material for the floating sidebar, player, menus, and panels",
+                liquidGlass,
+                DesktopAppearanceSettings::setLiquidGlass,
+                icon = DesktopIcons.Settings.Appearance,
+            )
+        }
     }
 
     sections.section(WINDOW_SYSTEM) {
