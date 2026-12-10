@@ -104,12 +104,32 @@ internal fun DesktopPlayerSheet(
             ) { content(windowWidth, windowHeight) }
             val fullscreen by DesktopWindowMode.fullScreen.collectAsState()
             val uiScalePercent by DesktopUiScaleSettings.percent.collectAsState()
+            val linuxImmersive = LocalDesktopLinuxImmersive.current
             val captionInsetEnd = DesktopWindowsCaptionMetrics.captionInsetEnd(
                 isWindows = DesktopPlatform.isWindows,
                 isFullscreen = fullscreen,
                 uiScalePercent = uiScalePercent,
-            )
-            Box(Modifier.align(Alignment.TopStart).padding(8.dp).registerTitleBarInteractive("player_sheet_dismiss")) {
+            ) + linuxImmersive.trailingInset
+            val captionInsetStart = linuxImmersive.leadingInset
+            val topBarHeight = if (linuxImmersive.active) linuxImmersive.titleBarHeight else 48.dp
+            val startPad = if (linuxImmersive.active && captionInsetStart > 0.dp) {
+                captionInsetStart
+            } else {
+                8.dp + captionInsetStart
+            }
+            val endPad = if (linuxImmersive.active && linuxImmersive.trailingInset > 0.dp) {
+                captionInsetEnd
+            } else {
+                8.dp + captionInsetEnd
+            }
+            Box(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = startPad)
+                    .height(topBarHeight)
+                    .registerTitleBarInteractive("player_sheet_dismiss"),
+                contentAlignment = Alignment.Center,
+            ) {
                 DesktopToolbarButton(onClick = onDismiss, size = 32.dp) {
                     Icon(DesktopIcons.Window.ExpandMore, "Minimize player", tint = Color.White, modifier = Modifier.size(20.dp))
                 }
@@ -117,8 +137,10 @@ internal fun DesktopPlayerSheet(
             Row(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 8.dp, bottom = 8.dp, start = 8.dp, end = 8.dp + captionInsetEnd)
+                    .padding(end = endPad)
+                    .height(topBarHeight)
                     .registerTitleBarInteractive("player_sheet_actions"),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (onOpenPip != null) DesktopPipLauncher(onOpenPip, tint = Color.White)
                 DesktopToolbarButton(onClick = { DesktopWindowMode.toggle() }, size = 32.dp) {
@@ -132,6 +154,7 @@ internal fun DesktopPlayerSheet(
                     .align(Alignment.TopCenter)
                     .fillMaxWidth(HANDLE_HIT_WIDTH_FRACTION)
                     .height(HANDLE_HIT_HEIGHT)
+                    .registerTitleBarInteractive("player_sheet_handle")
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
